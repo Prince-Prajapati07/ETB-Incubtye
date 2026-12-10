@@ -6,7 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "test": "vitest run --reporter=dot",
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p tsconfig.check.json",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "tsx prisma/seed.ts"
   },
