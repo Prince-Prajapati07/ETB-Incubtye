@@ -63,3 +63,46 @@ const errors:ErrorRequestHandler=(err,_req,res,_next)=>{
   res.status(500).json({error:{code:'INTERNAL_ERROR',message:'Unexpected server error'}});
 };
 app.use(errors);
+
+const integer=z.number().int().min(0).max(2147483647);
+const future=z.iso.datetime({offset:true}).transform(s=>new Date(s)).refine(d=>d.getTime()>Date.now(),'Event must start in the future');
+const category=z.enum(['concert','conference','sports','theatre']);
+const eventFields=z.object({
+  code:z.string().trim().toUpperCase().min(1).max(30),
+  name:z.string().trim().min(1).max(150),venue:z.string().trim().min(1).max(200),
+  category,startsAt:future,ticketPrice:integer,seatsAvailable:integer
+}).strict();
+api.post('/events',admin,async(req,res)=>{
+  const data=eventFields.parse(req.body);
+  res.status(201).json(await db.event.create({data}));
+});
+const searchDate=z.string().refine(s=>/^\d{4}-\d{2}-\d{2}$/.test(s) || z.iso.datetime({offset:true}).safeParse(s).success,'Use YYYY-MM-DD or an ISO timestamp').refine(s=>Number.isFinite(Date.parse(s)),'Invalid date').transform(s=>new Date(s));
+const priceQuery=z.string().regex(/^\d+$/).transform(Number).pipe(integer);
+const filters=z.object({
+  name:z.string().trim().max(150).optional(),venue:z.string().trim().max(200).optional(),category:category.optional(),
+  dateFrom:searchDate.optional(),dateTo:searchDate.optional(),minPrice:priceQuery.optional(),maxPrice:priceQuery.optional()
+}).strict().refine(v=>v.minPrice===undefined || v.maxPrice===undefined || v.minPrice<=v.maxPrice,'minPrice must not exceed maxPrice')
+.refine(v=>!v.dateFrom || !v.dateTo || v.dateFrom<=v.dateTo,'dateFrom must not exceed dateTo');
+api.get('/events/search',async(req,res)=>{
+  const f=filters.parse(req.query);
+  res.json(await db.event.findMany({where:{
+    startsAt:{gt:new Date(),gte:f.dateFrom,lte:f.dateTo},
+    ...(f.name?{name:{contains:f.name}}:{}),...(f.venue?{venue:{contains:f.venue}}:{}),
+    category:f.category,ticketPrice:{gte:f.minPrice,lte:f.maxPrice}
+  },orderBy:[{startsAt:'asc'},{id:'asc'}]}));
+});
+api.get('/events',async(_req,res)=>{res.json(await db.event.findMany({where:{startsAt:{gt:new Date()}},orderBy:[{startsAt:'asc'},{id:'asc'}]}));});
+api.put('/events/:id',admin,async(req,res)=>{
+  const data=eventFields.partial().refine(v=>Object.keys(v).length>0,'Provide at least one field').parse(req.body);
+  res.json(await db.event.update({where:{id:String(req.params.id)},data}));
+});
+api.delete('/events/:id',admin,async(req,res)=>{
+  await db.$transaction(async tx=>{
+    const e=await tx.event.findUnique({where:{id:String(req.params.id)},include:{_count:{select:{bookings:true}}}});
+    if(!e)fail(404,'NOT_FOUND','Event not found');
+    if(e._count.bookings)fail(409,'HAS_BOOKINGS','Events with bookings cannot be deleted');
+    await tx.event.delete({where:{id:e.id}});
+  });
+  res.json({message:'Event deleted'});
+});
+api.use('/events/:id/add-seats',admin);
