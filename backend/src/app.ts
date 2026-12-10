@@ -150,3 +150,26 @@ api.post('/events/:id/add-seats',admin,async(req,res)=>{
   });
   res.json(e);
 });
+
+api.post('/bookings/:id/cancel',async(req,res)=>{
+  const id=String(req.params.id),userId=res.locals.user.id as string;
+  const booking=await db.$transaction(async tx=>{
+    // The status transition and refund share the same transaction. A concurrent
+    // request cannot refund the same booking after this conditional write.
+    const changed=await tx.booking.updateMany({
+      where:{id,userId,status:'confirmed',event:{startsAt:{gt:new Date()}}},
+      data:{status:'cancelled'}
+    });
+    if(!changed.count){
+      const existing=await tx.booking.findFirst({where:{id,userId},include:{event:true}});
+      if(!existing)fail(404,'NOT_FOUND','Booking not found');
+      if(existing.status==='cancelled')fail(409,'ALREADY_CANCELLED','Booking is already cancelled');
+      fail(400,'EVENT_STARTED','Cannot cancel after the event starts');
+    }
+    const b=await tx.booking.findUniqueOrThrow({where:{id}});
+    const restored=await tx.event.updateMany({where:{id:b.eventId,seatsAvailable:{lte:2147483647-b.tickets}},data:{seatsAvailable:{increment:b.tickets}}});
+    if(!restored.count)fail(409,'SEAT_LIMIT','Cancellation would exceed the seat limit; contact the administrator');
+    return b;
+  },{maxWait:10000,timeout:10000});
+  res.json(booking);
+});
