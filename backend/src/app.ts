@@ -106,3 +106,47 @@ api.delete('/events/:id',admin,async(req,res)=>{
   res.json({message:'Event deleted'});
 });
 api.use('/events/:id/add-seats',admin);
+
+const quantity=z.number().int().min(1).max(2147483647);
+api.post('/events/:id/book',async(req,res)=>{
+  const {tickets}=z.object({tickets:quantity}).strict().parse(req.body);
+  const eventId=String(req.params.id);
+  const booking=await db.$transaction(async tx=>{
+    // Write first: SQLite serializes writers. The predicate is evaluated while holding
+    // the write lock, so two requests cannot both consume the last seat.
+    const changed=await tx.event.updateMany({
+      where:{id:eventId,startsAt:{gt:new Date()},seatsAvailable:{gte:tickets}},
+      data:{seatsAvailable:{decrement:tickets}}
+    });
+    if(!changed.count){
+      const e=await tx.event.findUnique({where:{id:eventId}});
+      if(!e)fail(404,'NOT_FOUND','Event not found');
+      if(e.startsAt<=new Date())fail(400,'EVENT_STARTED','This event has already started');
+      fail(400,'INSUFFICIENT_SEATS','Not enough seats available');
+    }
+    const e=await tx.event.findUniqueOrThrow({where:{id:eventId}});
+    const totalPrice=e.ticketPrice*tickets;
+    if(totalPrice>2147483647)fail(400,'PRICE_LIMIT','Booking total exceeds the supported limit');
+    return tx.booking.create({data:{userId:res.locals.user.id,eventId,tickets,totalPrice}});
+  },{maxWait:10000,timeout:10000});
+  res.status(201).json(booking);
+});
+api.get('/bookings/me',async(_req,res)=>{
+  res.json(await db.booking.findMany({where:{userId:res.locals.user.id},include:{event:true},orderBy:[{bookedAt:'desc'},{id:'asc'}]}));
+});
+api.post('/events/:id/add-seats',admin,async(req,res)=>{
+  const {seats}=z.object({seats:quantity}).strict().parse(req.body);
+  const e=await db.$transaction(async tx=>{
+    const changed=await tx.event.updateMany({
+      where:{id:String(req.params.id),startsAt:{gt:new Date()},seatsAvailable:{lte:2147483647-seats}},
+      data:{seatsAvailable:{increment:seats}}
+    });
+    if(!changed.count){
+      const existing=await tx.event.findUnique({where:{id:String(req.params.id)}});
+      if(!existing)fail(404,'NOT_FOUND','Event not found');
+      fail(400,'INVALID_SEATS','Event has started or the seat limit would be exceeded');
+    }
+    return tx.event.findUniqueOrThrow({where:{id:String(req.params.id)}});
+  });
+  res.json(e);
+});
