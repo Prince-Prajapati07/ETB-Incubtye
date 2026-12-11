@@ -154,7 +154,7 @@ Backend slices have paired commits: failing tests, then implementation after the
 
 ## My AI Usage
 
-I used Muse to plan the assessment prompt and organize the requirements before giving them to Codex. I will add the original Muse conversation myself. This repository does not invent a copy of it.
+I used Muse to plan the assessment prompt and organize the requirements before giving them to Codex. Both original sessions are included in prompts/: claude-muse-session.md is the Muse planning session exactly as provided, unedited, and codex-session.jsonl is the saved Codex session with privacy-only redactions.
 
 I used Codex to implement the API, frontend, schema, migration, seed, tests and README. Codex wrote failing backend tests, ran the relevant file, committed the red state, implemented that slice, and ran the same file before committing the green state. I initially requested a local-only workflow without frontend tests, browser verification, screenshots, smoke tests, deployment or pushing. I later authorized four real application screenshots, a session export refresh and a normal push to main, without rerunning the tests or changing application code.
 

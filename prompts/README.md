@@ -12,4 +12,4 @@ git add prompts/codex-session.jsonl
 
 Use the rollout matching this chat's ID under the local Codex sessions directory. The exporter requires an explicit path so it cannot guess or copy another chat.
 
-The Muse conversation is intentionally absent. The author will add it separately.
+Both original sessions are included here: codex-session.jsonl contains the saved Codex session with privacy-only redactions, and claude-muse-session.md contains the Muse planning session exactly as provided, unedited.
