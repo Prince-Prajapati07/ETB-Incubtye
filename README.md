@@ -146,7 +146,7 @@ Final run: **28 tests passed in 6 files**, zero failures.
 
 The full coverage run, typecheck and build were each executed once at completion. Earlier runs targeted only the backend slice under development. Initial infrastructure failures and the missing add-seats guard were fixed before their slices were committed green.
 
-Coverage includes production API code and the database client; the standalone listener is excluded. Frontend tests, browser verification, screenshots, smoke testing and deployment were excluded as requested.
+Coverage includes production API code and the database client; the standalone listener is excluded. The original implementation pass excluded frontend tests, browser verification, screenshots, smoke testing and deployment. A later authorized documentation pass captured the four real application screens below and created a two-ticket booking through the UI; it did not rerun the test suite.
 
 ### TDD history
 
@@ -156,20 +156,44 @@ Backend slices have paired commits: failing tests, then implementation after the
 
 I used Muse to plan the assessment prompt and organize the requirements before giving them to Codex. I will add the original Muse conversation myself. This repository does not invent a copy of it.
 
-I used Codex to implement the API, frontend, schema, migration, seed, tests and README. Codex wrote failing backend tests, ran the relevant file, committed the red state, implemented that slice, and ran the same file before committing the green state. I requested a local-only workflow and excluded frontend tests, browser verification, screenshots, smoke tests, deployment and pushing.
+I used Codex to implement the API, frontend, schema, migration, seed, tests and README. Codex wrote failing backend tests, ran the relevant file, committed the red state, implemented that slice, and ran the same file before committing the green state. I initially requested a local-only workflow without frontend tests, browser verification, screenshots, smoke tests, deployment or pushing. I later authorized four real application screenshots, a session export refresh and a normal push to main, without rerunning the tests or changing application code.
 
 Codex also debugged the implementation. Initially the Prisma test setup failed before application assertions because the SQLite file needed to exist and an already-pushed test schema could not be treated as a fresh migration database. Codex repaired that setup before confirming the health test failed for the expected missing behavior. The events test also caught a missing add-seats admin guard, which Codex added before finishing the slice.
 
 AI helped with the mechanical work of wiring routes, forms and fixtures. I still need to understand and defend the important boundaries: why registration cannot grant admin access, why foreign bookings return 404, why booking starts with a conditional write, and why cancellation must change status and restore inventory in one transaction.
 
-I do not treat generated code or a green suite as proof of a finished product. The API has automated tests and the frontend is compiled, but I need to review the code, check the UI manually and add screenshots. JWTs in localStorage were an explicit kata requirement; I would revisit session storage and broader security controls before a public launch. SQLite keeps this assessment easy to review, while a larger deployment would need a fresh database and operational review.
+I do not treat generated code or a green suite as proof of a finished product. The API has automated tests and the frontend is compiled, and a later documentation pass captured the real login, events, confirmed booking and admin screens. I still need to review the code myself; screenshots do not replace a full manual review. JWTs in localStorage were an explicit kata requirement; I would revisit session storage and broader security controls before a public launch. SQLite keeps this assessment easy to review, while a larger deployment would need a fresh database and operational review.
 
 The original saved Codex session is in prompts/codex-session.jsonl with privacy-only redactions. A snapshot exported during a chat cannot contain its not-yet-written final reply. The included exporter can refresh it after the chat finishes; prompts/README.md explains that boundary.
 
 ## Screenshots
 
-<!-- I will add screenshots manually. -->
+### Login
+
+The sign-in page with an empty form.
+
+![Login page](docs/screenshots/login.png)
+
+### Events
+
+User dashboard with event cards and combinable filters.
+
+![Events dashboard](docs/screenshots/events.png)
+
+### My Bookings
+
+A confirmed booking for two tickets, created through the running UI.
+
+![My Bookings with confirmed tickets](docs/screenshots/my-bookings.png)
+
+### Admin
+
+Event creation and management, including edit, delete and add-seats controls.
+
+![Admin event management](docs/screenshots/admin.png)
+
+Captured from the locally running app with headless Chromium at a 1440 × 1080 desktop viewport; longer pages use full-page captures.
 
 ## Scope
 
-Local assessment only; no push or deployment. Payments, email tickets, password recovery and token revocation are outside this kata. Hosting would need SPA fallback and /api routing; hosting setup is outside this task.
+Assessment repository; no deployment was performed. Payments, email tickets, password recovery and token revocation are outside this kata. Hosting would need SPA fallback and /api routing; hosting setup is outside this task.
